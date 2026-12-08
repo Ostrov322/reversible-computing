@@ -4,6 +4,8 @@ An interactive engineering laboratory for exploring **logical reversibility**, *
 
 Inspired by MIT's **Pendulum** reversible processor (`PISA`) and modern adiabatic silicon research (such as resonant clock-powered reversible logic).
 
+**Live Demo:** [ostrov322.github.io/reversible-computing](https://ostrov322.github.io/reversible-computing/) · **Deep-Dive Essay:** [Architectural Analysis: Where Adiabatic & Reversible Silicon Actually Fits](./docs/ARCHITECTURE_ANALYSIS.md)
+
 ---
 
 ## What's Inside (3 Interactive Labs)
@@ -105,9 +107,23 @@ spice/.venv/bin/python spice/benchmark.py
 
 ---
 
+## Architectural Analysis
+
+Where does adiabatic & reversible silicon actually fit in modern hardware? Read the engineering breakdown in [**Architectural Analysis: Where Adiabatic & Reversible Silicon Actually Fits**](./docs/ARCHITECTURE_ANALYSIS.md), covering:
+- **Three CMOS tiers** (`Static CMOS`, quasi-adiabatic `PFAL`/`ECRL` with its $\frac{1}{2}CV_{th}^2$ floor, and logically reversible `2LAL` + `uncompute`)
+- **Why reversible x86 DBT fails** (history-tape garbage & SRAM/DRAM movement cost invert VLIW DBT economics)
+- **Five hard silicon walls** (on-chip inductors vs. Moore's Law, fixed LC resonance vs. DVFS/deep sleep, leakage U-curve, 2–4× area overhead, and Amdahl's Law / memory wall)
+- **Production charge-recovery silicon today** (AMD Piledriver–Excavator & IBM POWER8/z13 resonant clock meshes, DRAM bitline charge sharing, display column drivers)
+- **Heterogeneous SoCs** pairing standard CMOS P/E-cores with statically scheduled reversible accelerators for crypto (`SHA-256`, `AES`) and dense AI/matrix kernels.
+
+---
+
 ## Repository Structure
 
 ```text
+.github/workflows/   # CI (typecheck/test/build) & GitHub Pages deployment
+docs/
+└── ARCHITECTURE_ANALYSIS.md
 src/
 ├── core/
 │   ├── pisa/        # Reversible assembler, stateless forward/backward VM, presets

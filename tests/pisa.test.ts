@@ -6,6 +6,9 @@ import {
   stepBackward,
   runProgram,
   presets,
+  SHOWCASE_PROGRAMS,
+  decodeAsciiPair,
+  statesBitEqual,
   Program,
   CpuState,
 } from '../src/core/pisa';
@@ -439,3 +442,69 @@ function cloneEssential(state: CpuState): CpuState {
     backwardSteps: state.backwardSteps,
   };
 }
+
+describe('Showcase Programs (20Hz Live Terminal)', () => {
+  it('feistel_rev_cpu encrypts "REV_CPU!" in 54 forward ticks and decrypts bit-exactly', () => {
+    const def = SHOWCASE_PROGRAMS.find((p) => p.id === 'feistel_rev_cpu')!;
+    const prog = assemble(def.source);
+    expect(prog.ok).toBe(true);
+
+    const initial = createInitialState(def.initialRegs, def.initialMemory);
+    expect(decodeAsciiPair(initial.regs[1], initial.regs[2])).toBe('REV_CPU!');
+
+    let cur = cloneEssential(initial);
+    let steps = 0;
+    while (steps < 200) {
+      const r = stepForward(prog, cur);
+      expect(r.ok).toBe(true);
+      cur = r.state;
+      steps++;
+      if (r.halted) break;
+    }
+
+    expect(steps).toBe(def.expectedForwardSteps);
+    expect(cur.regs[5]).toBe(0); // ancilla restored cleanly to 0
+    expect(cur.memory[0]).not.toBe(0); // ciphertext word swapped into mem[0]
+    expect(decodeAsciiPair(cur.regs[1], cur.regs[2])).not.toBe('REV_CPU!');
+
+    for (let i = 0; i < steps; i++) {
+      const r = stepBackward(prog, cur);
+      expect(r.ok).toBe(true);
+      cur = r.state;
+      if (i === steps - 1) expect(r.atStart).toBe(true);
+    }
+
+    expect(statesBitEqual(cur, initial)).toBe(true);
+    expect(decodeAsciiPair(cur.regs[1], cur.regs[2])).toBe('REV_CPU!');
+  });
+
+  it('fibonacci_11 computes F(11)=89 in 59 steps and unwinds back to 0', () => {
+    const def = SHOWCASE_PROGRAMS.find((p) => p.id === 'fibonacci_11')!;
+    const prog = assemble(def.source);
+    expect(prog.ok).toBe(true);
+
+    const initial = createInitialState(def.initialRegs, def.initialMemory);
+    let cur = cloneEssential(initial);
+    let steps = 0;
+    while (steps < 200) {
+      const r = stepForward(prog, cur);
+      expect(r.ok).toBe(true);
+      cur = r.state;
+      steps++;
+      if (r.halted) break;
+    }
+
+    expect(steps).toBe(def.expectedForwardSteps);
+    expect(cur.regs[2]).toBe(89);
+    expect(cur.regs[3]).toBe(55);
+
+    for (let i = 0; i < steps; i++) {
+      const r = stepBackward(prog, cur);
+      expect(r.ok).toBe(true);
+      cur = r.state;
+      if (i === steps - 1) expect(r.atStart).toBe(true);
+    }
+
+    expect(statesBitEqual(cur, initial)).toBe(true);
+  });
+});

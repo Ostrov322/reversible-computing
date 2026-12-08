@@ -1,0 +1,4 @@
+volare>=0.18
+pytest>=8.0
+numpy>=1.26
+matplotlib>=3.8

@@ -3,4 +3,9 @@ dist/
 .vite/
 *.log
 .DS_Store
+spice/.venv/
+spice/__pycache__/
+spice/.pytest_cache/
+spice/tests/__pycache__/
 spice/results/*.raw
+spice/results/*.cir

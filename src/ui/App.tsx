@@ -49,7 +49,7 @@ export function App() {
 
         <div className="topbar-meta">
           <span className="pill ok">Bijective Core</span>
-          <span className="pill info">Stage 1 · Analytical Physics</span>
+          <span className="pill info">Stage 2 · Sky130 SPICE Verified</span>
         </div>
       </header>
 

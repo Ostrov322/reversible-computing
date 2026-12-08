@@ -6,7 +6,11 @@ import {
   computeEnergyPoint,
   samplePowerClocks,
   type AdiabaticParams,
+  type MeasuredBenchmarkDataset,
 } from '../../core/adiabatic';
+import sky130Raw from '../../data/sky130_half_adder.json';
+
+const SKY130_BENCHMARK = sky130Raw as MeasuredBenchmarkDataset;
 
 function formatFreq(hz: number): string {
   if (hz >= 1e9) return `${(hz / 1e9).toFixed(2)} GHz`;
@@ -32,6 +36,7 @@ export function AdiabaticLab() {
   const [nodePreset, setNodePreset] = useState<'sky130' | '22nm' | 'custom'>('sky130');
   const [params, setParams] = useState<AdiabaticParams>({ ...SKY130_DEFAULT_PARAMS });
   const [logFreq, setLogFreq] = useState<number>(7.0); // 10 MHz
+  const [showSpiceOverlay, setShowSpiceOverlay] = useState<boolean>(true);
 
   const freqHz = Math.pow(10, logFreq);
 
@@ -136,12 +141,28 @@ export function AdiabaticLab() {
       minE = Math.min(minE, p.twoLalJ, p.pfalJ, p.cmosJ);
       maxE = Math.max(maxE, p.twoLalJ, p.pfalJ, p.cmosJ);
     }
+    if (showSpiceOverlay) {
+      for (const sp of SKY130_BENCHMARK.points) {
+        if (sp.cmosJ !== undefined) {
+          minE = Math.min(minE, sp.cmosJ);
+          maxE = Math.max(maxE, sp.cmosJ);
+        }
+        if (sp.pfalJ !== undefined) {
+          minE = Math.min(minE, sp.pfalJ);
+          maxE = Math.max(maxE, sp.pfalJ);
+        }
+        if (sp.twoLalJ !== undefined) {
+          minE = Math.min(minE, sp.twoLalJ);
+          maxE = Math.max(maxE, sp.twoLalJ);
+        }
+      }
+    }
     const lo = Math.floor(Math.log10(Math.max(minE * 0.6, 1e-21)));
     const hi = Math.ceil(Math.log10(Math.max(maxE * 1.4, 1e-12)));
     const ticks: number[] = [];
     for (let e = lo; e <= hi; e++) ticks.push(e);
     return { logEMin: lo, logEMax: Math.max(hi, lo + 1), yTicks: ticks };
-  }, [curve]);
+  }, [curve, showSpiceOverlay]);
 
   const xFreq = (hz: number) => {
     const frac = (Math.log10(hz) - 5) / 4; // 1e5..1e9
@@ -156,6 +177,22 @@ export function AdiabaticLab() {
   const cmosPts = polyFrom(curve.map((p) => [xFreq(p.freqHz), yEnergy(p.cmosJ)]));
   const pfalPts = polyFrom(curve.map((p) => [xFreq(p.freqHz), yEnergy(p.pfalJ)]));
   const twoLalPts = polyFrom(curve.map((p) => [xFreq(p.freqHz), yEnergy(p.twoLalJ)]));
+
+  const spiceCmosPts = polyFrom(
+    SKY130_BENCHMARK.points
+      .filter((p) => p.cmosJ !== undefined)
+      .map((p) => [xFreq(p.freqHz), yEnergy(p.cmosJ!)])
+  );
+  const spicePfalPts = polyFrom(
+    SKY130_BENCHMARK.points
+      .filter((p) => p.pfalJ !== undefined)
+      .map((p) => [xFreq(p.freqHz), yEnergy(p.pfalJ!)])
+  );
+  const spiceTwoLalPts = polyFrom(
+    SKY130_BENCHMARK.points
+      .filter((p) => p.twoLalJ !== undefined)
+      .map((p) => [xFreq(p.freqHz), yEnergy(p.twoLalJ!)])
+  );
 
   const markerX = xFreq(freqHz);
 
@@ -449,7 +486,16 @@ export function AdiabaticLab() {
         <div className="card">
           <div className="card-header">
             <span className="card-title">Energy per Operation vs Frequency E(f) [Log-Log]</span>
-            <span className="pill">Stage 1 analytical · Stage 2: Sky130 ngspice overlay</span>
+            <div className="toolbar" style={{ marginBottom: 0 }}>
+              <button
+                type="button"
+                className={`btn btn-sm ${showSpiceOverlay ? 'primary' : ''}`}
+                onClick={() => setShowSpiceOverlay((v) => !v)}
+              >
+                {showSpiceOverlay ? 'Hide Sky130 ngspice' : 'Show Sky130 ngspice'}
+              </button>
+              <span className="pill ok">ngspice 44.2 · 1–500 MHz</span>
+            </div>
           </div>
           <div className="svg-scroll" style={{ padding: 8 }}>
             <svg
@@ -526,6 +572,73 @@ export function AdiabaticLab() {
               <polyline points={pfalPts} fill="none" stroke="var(--amber)" strokeWidth={2.2} strokeDasharray="3 3" />
               <polyline points={twoLalPts} fill="none" stroke="var(--accent)" strokeWidth={2.6} />
 
+              {/* Empirical Sky130 ngspice Half Adder overlay */}
+              {showSpiceOverlay && (
+                <g>
+                  <polyline
+                    points={spiceCmosPts}
+                    fill="none"
+                    stroke="var(--red)"
+                    strokeOpacity={0.55}
+                    strokeWidth={1.5}
+                  />
+                  <polyline
+                    points={spicePfalPts}
+                    fill="none"
+                    stroke="var(--amber)"
+                    strokeOpacity={0.55}
+                    strokeWidth={1.5}
+                  />
+                  <polyline
+                    points={spiceTwoLalPts}
+                    fill="none"
+                    stroke="var(--accent)"
+                    strokeOpacity={0.7}
+                    strokeWidth={1.6}
+                  />
+                  {SKY130_BENCHMARK.points.map((sp) => {
+                    const px = xFreq(sp.freqHz);
+                    return (
+                      <g key={sp.freqHz}>
+                        {sp.cmosJ !== undefined && (
+                          <rect
+                            x={px - 3.5}
+                            y={yEnergy(sp.cmosJ) - 3.5}
+                            width={7}
+                            height={7}
+                            fill="var(--bg)"
+                            stroke="var(--red)"
+                            strokeWidth={1.8}
+                          />
+                        )}
+                        {sp.pfalJ !== undefined && (() => {
+                          const py = yEnergy(sp.pfalJ);
+                          return (
+                            <polygon
+                              points={`${px},${py - 4.4} ${px + 4.1},${py + 3.4} ${px - 4.1},${py + 3.4}`}
+                              fill="var(--bg)"
+                              stroke="var(--amber)"
+                              strokeWidth={1.8}
+                            />
+                          );
+                        })()}
+                        {sp.twoLalJ !== undefined && (() => {
+                          const py = yEnergy(sp.twoLalJ);
+                          return (
+                            <polygon
+                              points={`${px},${py - 4.5} ${px + 4.5},${py} ${px},${py + 4.5} ${px - 4.5},${py}`}
+                              fill="var(--accent)"
+                              stroke="var(--bg)"
+                              strokeWidth={1.2}
+                            />
+                          );
+                        })()}
+                      </g>
+                    );
+                  })}
+                </g>
+              )}
+
               {/* Crosshair */}
               <line
                 x1={markerX}
@@ -550,7 +663,81 @@ export function AdiabaticLab() {
               <text x={chRight - 6} y={chTop + 44} textAnchor="end" fontSize={10} fontFamily="var(--font-mono)" fontWeight={700} fill="var(--accent)">
                 ─── 2LAL Reversible (~f + leak U-min)
               </text>
+              {showSpiceOverlay && (
+                <text x={chRight - 6} y={chTop + 59} textAnchor="end" fontSize={9.5} fontFamily="var(--font-mono)" fill="var(--text-muted)">
+                  □ △ ◆ Measured Sky130 SPICE Half Adder (20 fF)
+                </text>
+              )}
             </svg>
+          </div>
+        </div>
+
+        {/* Measured SkyWater SKY130 SPICE Summary Table */}
+        <div className="card">
+          <div className="card-header">
+            <span className="card-title">Measured {SKY130_BENCHMARK.nodeName}</span>
+            <span className="pill">{SKY130_BENCHMARK.source}</span>
+          </div>
+          <div style={{ overflowX: 'auto' }}>
+            <table
+              style={{
+                width: '100%',
+                borderCollapse: 'collapse',
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.82rem',
+              }}
+            >
+              <thead>
+                <tr style={{ borderBottom: '1px solid var(--border-strong)', color: 'var(--text-dim)', textAlign: 'right' }}>
+                  <th style={{ padding: '6px 8px', textAlign: 'left' }}>Freq</th>
+                  <th style={{ padding: '6px 8px', color: 'var(--red)' }}>CMOS</th>
+                  <th style={{ padding: '6px 8px', color: 'var(--amber)' }}>PFAL</th>
+                  <th style={{ padding: '6px 8px', color: 'var(--accent)' }}>2LAL TG</th>
+                  <th style={{ padding: '6px 8px', color: 'var(--green)' }}>Savings</th>
+                </tr>
+              </thead>
+              <tbody>
+                {SKY130_BENCHMARK.points.map((pt) => {
+                  const ratio =
+                    pt.cmosJ !== undefined && pt.twoLalJ !== undefined
+                      ? `${(pt.cmosJ / pt.twoLalJ).toFixed(1)}×`
+                      : '—';
+                  const isNearCurrent = Math.abs(Math.log10(pt.freqHz) - logFreq) < 0.08;
+                  return (
+                    <tr
+                      key={pt.freqHz}
+                      onClick={() => setLogFreq(Math.log10(pt.freqHz))}
+                      title="Click to inspect this frequency"
+                      style={{
+                        borderBottom: '1px solid var(--border)',
+                        textAlign: 'right',
+                        cursor: 'pointer',
+                        background: isNearCurrent ? 'rgba(56, 189, 248, 0.08)' : undefined,
+                      }}
+                    >
+                      <td style={{ padding: '6px 8px', textAlign: 'left', fontWeight: 600 }}>
+                        {formatFreq(pt.freqHz)}
+                      </td>
+                      <td style={{ padding: '6px 8px', color: 'var(--red)' }}>
+                        {pt.cmosJ !== undefined ? formatEnergy(pt.cmosJ) : '—'}
+                      </td>
+                      <td style={{ padding: '6px 8px', color: pt.pfalJ !== undefined ? 'var(--amber)' : 'var(--text-dim)' }}>
+                        {pt.pfalJ !== undefined ? formatEnergy(pt.pfalJ) : 'RC cutoff'}
+                      </td>
+                      <td style={{ padding: '6px 8px', color: 'var(--accent)', fontWeight: 600 }}>
+                        {pt.twoLalJ !== undefined ? formatEnergy(pt.twoLalJ) : '—'}
+                      </td>
+                      <td style={{ padding: '6px 8px', color: 'var(--green)', fontWeight: 600 }}>
+                        {ratio}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="muted-caption" style={{ marginTop: 8 }}>
+            Peak measured advantage: 94.0× at 2 MHz (0.67 fJ vs 63.27 fJ) at the leakage U-minimum. PFAL reaches 130 nm RC evaluation cutoff above 300 MHz; 2LAL crosses above CMOS between 300 MHz (54.20 fJ) and 500 MHz (74.81 fJ). Click any row to snap crosshair.
           </div>
         </div>
       </div>

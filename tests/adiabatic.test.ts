@@ -7,7 +7,10 @@ import {
   computeEnergyCurve,
   samplePowerClocks,
 } from '../src/core/adiabatic/index.js';
-import type { AdiabaticParams } from '../src/core/adiabatic/types.js';
+import type { AdiabaticParams, MeasuredBenchmarkDataset } from '../src/core/adiabatic/types.js';
+import sky130Raw from '../src/data/sky130_half_adder.json';
+
+const SKY130_DATA = sky130Raw as MeasuredBenchmarkDataset;
 
 const K_B = 1.380649e-23;
 const LN2 = Math.LN2;
@@ -184,5 +187,47 @@ describe('Parameter Sets', () => {
     expect(SCALED_22NM_PARAMS.vth).toBe(0.22);
     expect(SCALED_22NM_PARAMS.capacitanceF).toBe(2e-15);
     expect(SCALED_22NM_PARAMS.resistanceOhm).toBe(1200);
+  });
+});
+
+describe('Sky130 Measured SPICE Dataset', () => {
+  it('contains 10 empirical points spanning 1–500 MHz in ascending order', () => {
+    expect(SKY130_DATA.pdk).toBe('sky130A');
+    expect(SKY130_DATA.vdd).toBe(1.8);
+    expect(SKY130_DATA.points).toHaveLength(10);
+    expect(SKY130_DATA.points[0].freqHz).toBe(1e6);
+    expect(SKY130_DATA.points[SKY130_DATA.points.length - 1].freqHz).toBe(500e6);
+    for (let i = 1; i < SKY130_DATA.points.length; i++) {
+      expect(SKY130_DATA.points[i].freqHz).toBeGreaterThan(SKY130_DATA.points[i - 1].freqHz);
+    }
+  });
+
+  it('matches physical ordering at 10 MHz and exhibits leakage U-minimum below 10 MHz', () => {
+    const byFreq = new Map(SKY130_DATA.points.map((p) => [p.freqHz, p]));
+    const p1 = byFreq.get(1e6)!;
+    const p2 = byFreq.get(2e6)!;
+    const p5 = byFreq.get(5e6)!;
+    const p10 = byFreq.get(10e6)!;
+
+    expect(p10.twoLalJ!).toBeLessThan(p10.pfalJ!);
+    expect(p10.pfalJ!).toBeLessThan(p10.cmosJ!);
+    expect(p10.cmosJ! / p10.twoLalJ!).toBeGreaterThan(20);
+
+    // Sub-threshold/junction leakage turns 2LAL E(f) upward at 1 MHz below the 2 MHz U-min
+    expect(p2.twoLalJ!).toBeLessThan(p1.twoLalJ!);
+    expect(p2.twoLalJ!).toBeLessThan(p5.twoLalJ!);
+    expect(p2.cmosJ! / p2.twoLalJ!).toBeGreaterThan(80);
+  });
+
+  it('captures PFAL RC speed cutoff above 300 MHz and 2LAL/CMOS crossover at 500 MHz', () => {
+    const byFreq = new Map(SKY130_DATA.points.map((p) => [p.freqHz, p]));
+    const p300 = byFreq.get(300e6)!;
+    const p500 = byFreq.get(500e6)!;
+
+    expect(p300.pfalJ).toBeDefined();
+    expect(p300.twoLalJ!).toBeLessThan(p300.cmosJ!);
+
+    expect(p500.pfalJ).toBeUndefined();
+    expect(p500.twoLalJ!).toBeGreaterThan(p500.cmosJ!);
   });
 });

@@ -1,0 +1,69 @@
+{
+  "source": "ngspice-44.2 + SkyWater SKY130 (sky130_fd_pr tt @ 27C)",
+  "pdk": "sky130A",
+  "nodeName": "Sky130 130nm Half Adder (C_L=20fF)",
+  "vdd": 1.8,
+  "loadCapF": 2e-14,
+  "circuit": "HalfAdder (Sum + Carry)",
+  "points": [
+    {
+      "freqHz": 1000000.0,
+      "cmosJ": 5.90135e-14,
+      "pfalJ": 2.868748775e-14,
+      "twoLalJ": 1.368175e-15
+    },
+    {
+      "freqHz": 2000000.0,
+      "cmosJ": 6.32665e-14,
+      "pfalJ": 3.028367575e-14,
+      "twoLalJ": 6.7278e-16
+    },
+    {
+      "freqHz": 5000000.0,
+      "cmosJ": 6.05475e-14,
+      "pfalJ": 3.266580625e-14,
+      "twoLalJ": 1.157995e-15
+    },
+    {
+      "freqHz": 10000000.0,
+      "cmosJ": 5.892975e-14,
+      "pfalJ": 3.476684625e-14,
+      "twoLalJ": 2.1778675e-15
+    },
+    {
+      "freqHz": 20000000.0,
+      "cmosJ": 5.968575e-14,
+      "pfalJ": 3.73697835e-14,
+      "twoLalJ": 4.889225e-15
+    },
+    {
+      "freqHz": 50000000.0,
+      "cmosJ": 5.8502e-14,
+      "pfalJ": 4.26864375e-14,
+      "twoLalJ": 1.17312225e-14
+    },
+    {
+      "freqHz": 100000000.0,
+      "cmosJ": 5.809575e-14,
+      "pfalJ": 5.042567e-14,
+      "twoLalJ": 2.2428715e-14
+    },
+    {
+      "freqHz": 200000000.0,
+      "cmosJ": 5.810975e-14,
+      "pfalJ": 6.45381325e-14,
+      "twoLalJ": 4.016536625e-14
+    },
+    {
+      "freqHz": 300000000.0,
+      "cmosJ": 5.78745e-14,
+      "pfalJ": 7.59024475e-14,
+      "twoLalJ": 5.419536175e-14
+    },
+    {
+      "freqHz": 500000000.0,
+      "cmosJ": 5.787275e-14,
+      "twoLalJ": 7.481024975000001e-14
+    }
+  ]
+}
